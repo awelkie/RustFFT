@@ -4,7 +4,7 @@ use num_integer::gcd;
 
 use common::FFTnum;
 
-use FFT;
+use {FFT, RealToComplex, ComplexToReal};
 use algorithm::*;
 use algorithm::butterflies::*;
 
@@ -73,6 +73,70 @@ impl<T: FFTnum> FFTplanner<T> {
             let factors = math_utils::prime_factors(len);
             self.plan_fft_with_factors(len, &factors)
         }
+    }
+
+    /// Returns a real-to-complex FFT instance which processes real signals of size `len`,
+    /// producing spectra of size `len / 2 + 1`.
+    ///
+    /// `len` must be even and nonzero. This method is only available on forward planners;
+    /// it panics if this planner was created with `inverse == true`. The inner complex FFT
+    /// of size `len / 2` is planned through `plan_fft`, so its internal data is shared
+    /// with other FFT instances created by this planner.
+    ///
+    /// ~~~
+    /// // Perform a forward real FFT of size 1234
+    /// use rustfft::{FFTplanner, RealToComplex};
+    /// use rustfft::num_complex::Complex;
+    /// use rustfft::num_traits::Zero;
+    ///
+    /// let mut input:   Vec<f32>          = vec![0.0; 1234];
+    /// let mut output:  Vec<Complex<f32>> = vec![Zero::zero(); 618];
+    ///
+    /// let mut planner = FFTplanner::new(false);
+    /// let fft = planner.plan_real_fft(1234);
+    ///
+    /// let mut scratch: Vec<Complex<f32>> = vec![Zero::zero(); fft.scratch_len()];
+    /// fft.process(&mut input, &mut output, &mut scratch);
+    /// ~~~
+    pub fn plan_real_fft(&mut self, len: usize) -> Arc<RealToComplex<T>> {
+        assert!(!self.inverse,
+            "plan_real_fft is only available on forward planners. Use FFTplanner::new(false), or use plan_real_inverse_fft for complex-to-real inverse FFTs");
+        assert!(len > 0 && len % 2 == 0, "Real FFT sizes must be even and nonzero. Got {}", len);
+
+        let inner_fft = self.plan_fft(len / 2);
+        Arc::new(RealFFT::new(inner_fft)) as Arc<RealToComplex<T>>
+    }
+
+    /// Returns a complex-to-real inverse FFT instance which processes spectra of size
+    /// `len / 2 + 1`, producing real signals of size `len`.
+    ///
+    /// `len` must be even and nonzero. This method is only available on inverse planners;
+    /// it panics if this planner was created with `inverse == false`. The inner complex
+    /// inverse FFT of size `len / 2` is planned through `plan_fft`, so its internal data
+    /// is shared with other FFT instances created by this planner.
+    ///
+    /// ~~~
+    /// // Perform an inverse real FFT of size 1234
+    /// use rustfft::{FFTplanner, ComplexToReal};
+    /// use rustfft::num_complex::Complex;
+    /// use rustfft::num_traits::Zero;
+    ///
+    /// let mut input:   Vec<Complex<f32>> = vec![Zero::zero(); 618];
+    /// let mut output:  Vec<f32>          = vec![0.0; 1234];
+    ///
+    /// let mut planner = FFTplanner::new(true);
+    /// let fft = planner.plan_real_inverse_fft(1234);
+    ///
+    /// let mut scratch: Vec<Complex<f32>> = vec![Zero::zero(); fft.scratch_len()];
+    /// fft.process(&mut input, &mut output, &mut scratch);
+    /// ~~~
+    pub fn plan_real_inverse_fft(&mut self, len: usize) -> Arc<ComplexToReal<T>> {
+        assert!(self.inverse,
+            "plan_real_inverse_fft is only available on inverse planners. Use FFTplanner::new(true), or use plan_real_fft for real-to-complex forward FFTs");
+        assert!(len > 0 && len % 2 == 0, "Real FFT sizes must be even and nonzero. Got {}", len);
+
+        let inner_fft = self.plan_fft(len / 2);
+        Arc::new(RealInverseFFT::new(inner_fft)) as Arc<ComplexToReal<T>>
     }
 
     fn plan_butterfly(&mut self, len: usize) -> Arc<FFTButterfly<T>> {
@@ -213,5 +277,70 @@ impl<T: FFTnum> FFTplanner<T> {
         let inner_fft = self.plan_fft_with_factors(inner_fft_len, &factors);
 
         Arc::new(RadersAlgorithm::new(len, inner_fft)) as Arc<FFT<T>>
+    }
+}
+
+#[cfg(test)]
+mod unit_tests {
+    use super::*;
+    use test_utils::{check_real_fft_algorithm, check_real_inverse_fft_algorithm};
+
+    #[test]
+    fn test_plan_real_fft() {
+        // 30 exercises MixedRadixDoubleButterfly, 22 exercises Rader's (11 is prime),
+        // 120 exercises MixedRadix, 960 is nnnoiseless's FFT size, 64 exercises Radix4
+        for &len in &[2, 4, 6, 22, 30, 64, 120, 960] {
+            let mut planner: FFTplanner<f32> = FFTplanner::new(false);
+            let fft = planner.plan_real_fft(len);
+            check_real_fft_algorithm(&*fft, len);
+        }
+    }
+
+    #[test]
+    fn test_plan_real_inverse_fft() {
+        for &len in &[2, 4, 6, 22, 30, 64, 120, 960] {
+            let mut planner: FFTplanner<f32> = FFTplanner::new(true);
+            let fft = planner.plan_real_inverse_fft(len);
+            check_real_inverse_fft_algorithm(&*fft, len);
+        }
+    }
+
+    #[test]
+    fn test_plan_real_fft_shares_inner_fft() {
+        // planning a real FFT should place the inner complex FFT in the planner's cache
+        let mut planner: FFTplanner<f32> = FFTplanner::new(false);
+        let real_fft = planner.plan_real_fft(960);
+        assert_eq!(real_fft.len(), 960);
+
+        let inner = planner.plan_fft(480);
+        assert_eq!(inner.len(), 480);
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_plan_real_fft_rejects_odd_len() {
+        let mut planner: FFTplanner<f32> = FFTplanner::new(false);
+        planner.plan_real_fft(3);
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_plan_real_fft_rejects_zero_len() {
+        let mut planner: FFTplanner<f32> = FFTplanner::new(false);
+        planner.plan_real_fft(0);
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_plan_real_fft_rejects_inverse_planner() {
+        let mut planner: FFTplanner<f32> = FFTplanner::new(true);
+        planner.plan_real_fft(4);
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_plan_real_inverse_fft_rejects_forward_planner() {
+        let mut planner: FFTplanner<f32> = FFTplanner::new(false);
+        planner.plan_real_inverse_fft(4);
     }
 }
