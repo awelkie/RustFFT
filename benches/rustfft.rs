@@ -4,7 +4,7 @@ extern crate rustfft;
 
 use std::sync::Arc;
 use test::Bencher;
-use rustfft::{FFT, RealToComplex};
+use rustfft::FFT;
 use rustfft::num_complex::Complex;
 use rustfft::algorithm::*;
 use rustfft::algorithm::butterflies::*;
@@ -65,8 +65,8 @@ fn bench_fft(b: &mut Bencher, len: usize) {
 
 
 /// Times just the real FFT execution (not allocation and pre-calculation)
-/// for a given length. Compare against `bench_fft` at the same length to see
-/// the speedup from the real-only algorithm.
+/// for a given length. Compare against `bench_fft` at the same length (available for the power-of-two sizes)
+/// to see the speedup from the real-only algorithm.
 fn bench_real_fft(b: &mut Bencher, len: usize) {
 
     let mut planner = rustfft::FFTplanner::new(false);

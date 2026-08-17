@@ -343,4 +343,18 @@ mod unit_tests {
         let mut planner: FFTplanner<f32> = FFTplanner::new(false);
         planner.plan_real_inverse_fft(4);
     }
+
+    #[test]
+    #[should_panic]
+    fn test_plan_real_inverse_fft_rejects_odd_len() {
+        let mut planner: FFTplanner<f32> = FFTplanner::new(true);
+        planner.plan_real_inverse_fft(3);
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_plan_real_inverse_fft_rejects_zero_len() {
+        let mut planner: FFTplanner<f32> = FFTplanner::new(true);
+        planner.plan_real_inverse_fft(0);
+    }
 }

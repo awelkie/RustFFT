@@ -411,4 +411,24 @@ mod unit_tests {
         let mut scratch = vec![Zero::zero(); 4];
         fft.process(&mut input, &mut output, &mut scratch);
     }
+
+    #[test]
+    #[should_panic]
+    fn test_real_inverse_fft_wrong_output_length() {
+        let fft = RealInverseFFT::new(Arc::new(DFT::new(4, true)) as Arc<FFT<f32>>);
+        let mut input = vec![Zero::zero(); 5];
+        let mut output = vec![0f32; 7]; // should be 8
+        let mut scratch = vec![Zero::zero(); 4];
+        fft.process(&mut input, &mut output, &mut scratch);
+    }
+
+    #[test]
+    #[should_panic]
+    fn test_real_inverse_fft_wrong_scratch_length() {
+        let fft = RealInverseFFT::new(Arc::new(DFT::new(4, true)) as Arc<FFT<f32>>);
+        let mut input = vec![Zero::zero(); 5];
+        let mut output = vec![0f32; 8];
+        let mut scratch = vec![Zero::zero(); 3]; // should be 4
+        fft.process(&mut input, &mut output, &mut scratch);
+    }
 }

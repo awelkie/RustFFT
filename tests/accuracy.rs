@@ -15,7 +15,7 @@ use rustfft::num_traits::Zero;
 
 use rand::{StdRng, SeedableRng};
 use rand::distributions::{Normal, Distribution};
-use rustfft::{FFT, FFTplanner, RealToComplex, ComplexToReal};
+use rustfft::{FFT, FFTplanner};
 use rustfft::algorithm::DFT;
 
 /// The seed for the random number generator used to generate
