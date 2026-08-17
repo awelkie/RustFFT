@@ -1,3 +1,9 @@
+## [Unreleased]
+### Added
+- Support for real-only FFTs of even sizes: `RealToComplex` and `ComplexToReal` traits,
+  `RealFFT` and `RealInverseFFT` algorithms, and `FFTplanner::plan_real_fft` /
+  `FFTplanner::plan_real_inverse_fft` planner methods
+
 ## [3.0.1]
 ### Fixed
 - Fixed warnings regarding "dyn trait", and warnings regarding inclusive ranges

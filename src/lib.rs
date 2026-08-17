@@ -56,6 +56,39 @@
 //! ### Output Order
 //!
 //! Elements in the output are ordered by ascending frequency, with the first element corresponding to frequency 0.
+//!
+//! ### Real FFTs
+//!
+//! For real-valued signals, RustFFT provides real-to-complex forward FFTs and complex-to-real
+//! inverse FFTs via [`RealToComplex`](trait.RealToComplex.html) and
+//! [`ComplexToReal`](trait.ComplexToReal.html). These are roughly twice as fast as complex FFTs
+//! of the same size, and accept real (`f32`/`f64`) buffers directly. Only even sizes are
+//! supported.
+//!
+//! Because the spectrum of a real signal has conjugate symmetry (`X[k] == conj(X[len - k])`),
+//! only the first `len / 2 + 1` bins are computed. Like the complex FFTs, real FFTs are not
+//! normalized: a forward FFT followed by an inverse FFT scales the signal by `len`.
+//!
+//! ```
+//! // Perform a forward real FFT of size 1234, and invert it
+//! use rustfft::{FFTplanner, RealToComplex, ComplexToReal};
+//! use rustfft::num_complex::Complex;
+//! use rustfft::num_traits::Zero;
+//!
+//! let mut input:    Vec<f32>          = vec![0.0; 1234];
+//! let mut spectrum: Vec<Complex<f32>> = vec![Zero::zero(); 618];
+//! let mut restored: Vec<f32>          = vec![0.0; 1234];
+//!
+//! let mut forward_planner = FFTplanner::new(false);
+//! let fft = forward_planner.plan_real_fft(1234);
+//! let mut scratch: Vec<Complex<f32>> = vec![Zero::zero(); fft.scratch_len()];
+//! fft.process(&mut input, &mut spectrum, &mut scratch);
+//!
+//! let mut inverse_planner = FFTplanner::new(true);
+//! let ifft = inverse_planner.plan_real_inverse_fft(1234);
+//! ifft.process(&mut spectrum, &mut restored, &mut scratch);
+//! // `restored` now contains the original signal, scaled by 1234
+//! ```
 
 #![allow(unknown_lints)] // The "bare trait objects" lint is unknown on rustc 1.26
 #![allow(bare_trait_objects)]

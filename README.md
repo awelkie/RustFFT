@@ -8,6 +8,8 @@
 
 RustFFT is a mixed-radix FFT implementation written in Rust. See the [documentation](https://docs.rs/rustfft/) for more details.
 
+RustFFT also supports real-to-complex and complex-to-real FFTs of even sizes, which are roughly twice as fast as complex FFTs of the same size. See [`FFTplanner::plan_real_fft`](https://docs.rs/rustfft/latest/rustfft/struct.FFTplanner.html#method.plan_real_fft) for details.
+
 ## Compatibility
 
 The `rustfft` crate requires rustc 1.26 or greater.
