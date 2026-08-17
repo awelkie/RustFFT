@@ -118,6 +118,51 @@ pub trait FFT<T: FFTnum>: Length + IsInverse + Sync + Send {
     fn process_multi(&self, input: &mut [Complex<T>], output: &mut [Complex<T>]);
 }
 
+/// A trait for FFT algorithms which take real input and produce complex output.
+///
+/// Because the FFT of a real signal has conjugate symmetry (`X[k] == conj(X[len - k])`),
+/// only the first `len / 2 + 1` output bins are computed; the rest are redundant.
+/// Only even lengths are supported.
+pub trait RealToComplex<T: FFTnum>: Length + IsInverse + Sync + Send {
+    /// Computes the FFT of the real-valued `input` buffer, placing the first
+    /// `self.len() / 2 + 1` bins of the spectrum in `output`.
+    ///
+    /// `input` must have length `self.len()`, `output` must have length `self.len() / 2 + 1`,
+    /// and `scratch` must have length `self.scratch_len()`.
+    ///
+    /// The output is not normalized. This method uses the `input` and `scratch` buffers as
+    /// scratch space, so their contents should be considered garbage after calling.
+    fn process(&self, input: &mut [T], output: &mut [Complex<T>], scratch: &mut [Complex<T>]);
+
+    /// Returns the length that `process` requires the `scratch` buffer to be
+    /// (equal to `self.len() / 2`)
+    fn scratch_len(&self) -> usize;
+}
+
+/// A trait for FFT algorithms which take the spectrum of a real signal as input,
+/// and produce real output.
+///
+/// The input is the first `len / 2 + 1` bins of the spectrum, as produced by
+/// [`RealToComplex`](trait.RealToComplex.html). The imaginary parts of `input[0]` and
+/// `input[len / 2]` are assumed to be zero and are ignored. Only even lengths are supported.
+pub trait ComplexToReal<T: FFTnum>: Length + IsInverse + Sync + Send {
+    /// Computes the inverse FFT of the `input` spectrum, placing the real-valued result
+    /// in `output`.
+    ///
+    /// `input` must have length `self.len() / 2 + 1`, `output` must have length `self.len()`,
+    /// and `scratch` must have length `self.scratch_len()`.
+    ///
+    /// The output is not normalized: a `RealToComplex` FFT followed by a `ComplexToReal`
+    /// inverse FFT scales the signal by `self.len()`. This method uses the `input` and
+    /// `scratch` buffers as scratch space, so their contents should be considered garbage
+    /// after calling.
+    fn process(&self, input: &mut [Complex<T>], output: &mut [T], scratch: &mut [Complex<T>]);
+
+    /// Returns the length that `process` requires the `scratch` buffer to be
+    /// (equal to `self.len() / 2`)
+    fn scratch_len(&self) -> usize;
+}
+
 #[cfg(test)]
 extern crate rand;
 #[cfg(test)]
