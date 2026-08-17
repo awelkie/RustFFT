@@ -4,7 +4,7 @@ extern crate rustfft;
 
 use std::sync::Arc;
 use test::Bencher;
-use rustfft::FFT;
+use rustfft::{FFT, RealToComplex};
 use rustfft::num_complex::Complex;
 use rustfft::algorithm::*;
 use rustfft::algorithm::butterflies::*;
@@ -62,6 +62,32 @@ fn bench_fft(b: &mut Bencher, len: usize) {
 
 // small mixed composites times a large prime
 #[bench] fn complex_composite_30270(b: &mut Bencher) { bench_fft(b,  30270); }
+
+
+/// Times just the real FFT execution (not allocation and pre-calculation)
+/// for a given length. Compare against `bench_fft` at the same length to see
+/// the speedup from the real-only algorithm.
+fn bench_real_fft(b: &mut Bencher, len: usize) {
+
+    let mut planner = rustfft::FFTplanner::new(false);
+    let fft = planner.plan_real_fft(len);
+
+    let mut signal = vec![0_f32; len];
+    let mut spectrum = vec![Complex{re: 0_f32, im: 0_f32}; len / 2 + 1];
+    let mut scratch = vec![Complex{re: 0_f32, im: 0_f32}; fft.scratch_len()];
+    b.iter(|| {fft.process(&mut signal, &mut spectrum, &mut scratch);} );
+}
+
+// Powers of 2, matching the complex benches for comparison
+#[bench] fn real_p2_00000064(b: &mut Bencher) { bench_real_fft(b,    64); }
+#[bench] fn real_p2_00000256(b: &mut Bencher) { bench_real_fft(b,   256); }
+#[bench] fn real_p2_00001024(b: &mut Bencher) { bench_real_fft(b,  1024); }
+#[bench] fn real_p2_00004096(b: &mut Bencher) { bench_real_fft(b,  4096); }
+#[bench] fn real_p2_00065536(b: &mut Bencher) { bench_real_fft(b, 65536); }
+
+// Composites
+#[bench] fn real_composite_00960(b: &mut Bencher) { bench_real_fft(b,   960); } // nnnoiseless's size
+#[bench] fn real_composite_24576(b: &mut Bencher) { bench_real_fft(b, 24576); }
 
 
 /// Times just the FFT execution (not allocation and pre-calculation)
